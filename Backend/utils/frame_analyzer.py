@@ -1,40 +1,29 @@
-import google.generativeai as genai
+import cv2
 import os
-from dotenv import load_dotenv
-
-load_dotenv()
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
-    gemini_model = genai.GenerativeModel('gemini-2.0-flash')
-else:
-    gemini_model = None
 
 def compare_frame_with_reference(frame_path, reference_answer):
-    if not gemini_model or not frame_path:
+    if not frame_path or not os.path.exists(frame_path):
         return "Frame analysis is unavailable."
 
     try:
-        sample_file = genai.upload_file(path=frame_path, display_name="Video Frame")
-        
-        prompt = f"""
-        You are an AI Interview Coach analyzing the visual performance of a candidate.
-        The reference answer they are expected to talk about is: "{reference_answer}"
-        
-        Analyze the candidate's body language, professionalism, and visual presence based on this frame. 
-        Provide a concise 2-3 sentence visual feedback.
-        """
-        
-        response = gemini_model.generate_content([sample_file, prompt])
-        
-        try:
-            # Cleanup uploaded file from Gemini to save space
-            genai.delete_file(sample_file.name)
-        except:
-            pass
-            
-        return response.text.strip()
+        # Load the image
+        img = cv2.imread(frame_path)
+        if img is None:
+            return "Unable to read the video frame."
+
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+        # Load the pre-trained face cascade
+        face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+
+        # Detect faces
+        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
+
+        if len(faces) > 0:
+            return f"Visual Analysis: Detected {len(faces)} face(s). Candidate maintains visual presence in the frame."
+        else:
+            return "Visual Analysis: No face clearly detected in the representative frame. Good lighting and positioning are recommended."
+
     except Exception as e:
         print(f"Frame Analysis Error: {e}")
         return "Unable to analyze the video frame visually."

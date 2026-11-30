@@ -14,10 +14,10 @@ def extract_keywords(text):
 def calculate_keyword_score(answer, reference):
     ans_kw = extract_keywords(answer)
     ref_kw = extract_keywords(reference)
-    
+
     if not ref_kw:
         return 0.0
-        
+
     overlap = ans_kw.intersection(ref_kw)
     return len(overlap) / len(ref_kw)
 
@@ -30,12 +30,12 @@ def calculate_similarity(answer, reference):
 
     # 1. Semantic Similarity
     semantic_score = float(util.cos_sim(emb1, emb2)[0][0])
-    
+
     # 2. Keyword overlap score
     keyword_score = calculate_keyword_score(answer, reference)
-    
+
     # 3. Hybrid Score for higher predictability
     # Weight semantic higher than pure keyword match
     final_score = (0.7 * semantic_score) + (0.3 * keyword_score)
-    
+
     return max(0.0, min(1.0, final_score))

@@ -1,9 +1,8 @@
 import os
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 
 from pipeline.extract_audio import extract_audio
-from pipeline.speech_to_text import transcribe_audio
+from pipeline.speech_to_text import transcribe_audio_with_segments
 from pipeline.text_cleaning import clean_text
 from models.similarity_model import calculate_similarity
 from utils.score_calculator import convert_to_score
@@ -11,6 +10,7 @@ from utils.summarizer import summarize_text
 from utils.feedback_generator import generate_feedback
 from pipeline.extract_frames import extract_frame
 from utils.frame_analyzer import compare_frame_with_reference
+from utils.rubric import compute_rubric
 
 
 def evaluate(video_path, reference_answer):
@@ -19,21 +19,15 @@ def evaluate(video_path, reference_answer):
     frame_path = None
 
     try:
-        # Run frame extraction and audio extraction in parallel
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            frame_future = executor.submit(extract_frame, video_path)
-            audio_future = executor.submit(extract_audio, video_path, audio_path)
-            
-            frame_path = frame_future.result()
-            audio_future.result()  # wait for audio extraction
-
-        # Visual analysis (non-blocking, runs while we transcribe)
-        visual_future = None
+        # Attempt visual analysis first, will gracefully fail / return None if audio-only
+        frame_path = extract_frame(video_path)
+        visual_feedback = None
         if frame_path:
-            pool = ThreadPoolExecutor(max_workers=1)
-            visual_future = pool.submit(compare_frame_with_reference, frame_path, reference_answer)
+            visual_feedback = compare_frame_with_reference(frame_path, reference_answer)
 
-        transcript = transcribe_audio(audio_path)
+        extract_audio(video_path, audio_path)
+
+        transcript, segments = transcribe_audio_with_segments(audio_path)
 
         clean_answer = clean_text(transcript)
 
@@ -41,28 +35,30 @@ def evaluate(video_path, reference_answer):
 
         score = convert_to_score(similarity)
 
-        # Run summarize and feedback generation in parallel (both are API calls)
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            summary_future = executor.submit(summarize_text, transcript)
-            feedback_future = executor.submit(generate_feedback, transcript, reference_answer, score)
+        summary = summarize_text(transcript)
 
-            summary = summary_future.result()
-            feedback = feedback_future.result()
+        feedback = generate_feedback(transcript, reference_answer, score)
 
-        visual_feedback = None
-        if visual_future:
-            try:
-                visual_feedback = visual_future.result(timeout=15)
-            except Exception:
-                visual_feedback = None
+        # Five-dimension rubric — the single opaque score is replaced
+        # by legible sub-scores, each with its own feedback.
+        rubric = compute_rubric(
+            transcript,
+            segments,
+            reference_answer,
+            similarity,
+            visual_feedback,
+        )
 
         return {
             "transcript": transcript,
             "summary": summary,
             "similarity": similarity,
-            "score": score,
+            "score": rubric["overall"],
+            "rubric": rubric,
             "feedback": feedback,
             "visual_feedback": visual_feedback or "No visual data detected or analysis failed.",
+            "transcript_segments": segments,
+            "duration_seconds": round(segments[-1]["end"], 2) if segments else None,
             "message": "Evaluation completed successfully"
         }
     except Exception as e:

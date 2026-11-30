@@ -1,55 +1,12 @@
 import re
-import os
 from collections import Counter
-import google.generativeai as genai
-from dotenv import load_dotenv
-
-# Load environment variables
-load_dotenv()
-
-# Configure Gemini API
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
-    model = genai.GenerativeModel('gemini-2.0-flash')
-else:
-    model = None
-
-def _get_gemini_summary(text: str) -> str:
-    """Get abstractive summary from Gemini AI."""
-    if not model:
-        return ""
-    
-    prompt = f"""Summarize the following transcript in exactly 2-3 concise sentences. 
-Focus only on the key technical points. Do NOT repeat the transcript verbatim.
-Your summary must be significantly shorter than the original text.
-
-Transcript: "{text}"
-
-Summary:"""
-    
-    try:
-        response = model.generate_content(prompt)
-        summary = response.text.strip()
-        # Guard: if the "summary" is nearly as long as the original, reject it
-        if len(summary) > len(text) * 0.7:
-            return ""
-        return summary
-    except Exception as e:
-        print(f"Gemini Summarizer Error: {e}")
-        return ""
 
 def summarize_text(text: str, num_sentences: int = 3) -> str:
     """
-    Summarizes text using Gemini AI with an extractive fallback.
+    Summarizes text using an extractive fallback summarizer.
     """
     if not text or not text.strip():
         return "No transcript available to summarize."
-
-    # Try Gemini first for a high-quality abstractive summary
-    gemini_summary = _get_gemini_summary(text)
-    if gemini_summary:
-        return gemini_summary
 
     # Fallback to extractive summarizer
     sentences = re.split(r'(?<=[.!?])\s+', text.strip())
@@ -77,4 +34,3 @@ def summarize_text(text: str, num_sentences: int = 3) -> str:
     summary = " ".join(sentences[i] for i in top_indices)
 
     return summary.strip()
-
