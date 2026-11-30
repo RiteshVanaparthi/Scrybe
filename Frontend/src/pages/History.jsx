@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Inset } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { Input, Textarea, Field } from '../components/ui/Field';
+import { Input, Textarea, Field, Select } from '../components/ui/Field';
 import { Icon } from '../components/ui/Icon';
 import { Spinner } from '../components/ui/Spinner';
 import { queriesApi, notesApi } from '../services/api';
@@ -55,6 +55,7 @@ export default function History() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState('newest');
   const [openRubric, setOpenRubric] = useState(null);
 
   /* ---- practice journal (notes table) ---- */
@@ -115,11 +116,23 @@ export default function History() {
     }
   };
 
-  const filtered = items.filter(
-    (item) =>
-      item.question?.toLowerCase().includes(query.toLowerCase()) ||
-      (item.transcript && item.transcript.toLowerCase().includes(query.toLowerCase()))
-  );
+  const filtered = items
+    .filter(
+      (item) =>
+        item.question?.toLowerCase().includes(query.toLowerCase()) ||
+        (item.transcript && item.transcript.toLowerCase().includes(query.toLowerCase()))
+    )
+    .sort((a, b) => {
+      const scoreA = Number.isFinite(Number(a.score)) ? Number(a.score) : 0;
+      const scoreB = Number.isFinite(Number(b.score)) ? Number(b.score) : 0;
+      const dateA = Number.isFinite(a.createdAt) ? a.createdAt : 0;
+      const dateB = Number.isFinite(b.createdAt) ? b.createdAt : 0;
+
+      if (sortBy === 'oldest') return dateA - dateB;
+      if (sortBy === 'highest') return scoreB - scoreA || dateB - dateA;
+      if (sortBy === 'lowest') return scoreA - scoreB || dateB - dateA;
+      return dateB - dateA;
+    });
 
   return (
     <div className="clay-container clay-section">
@@ -138,18 +151,30 @@ export default function History() {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '1.4rem', alignItems: 'start' }}>
         {/* history list */}
         <div>
-          <div style={{ position: 'relative', marginBottom: '1.2rem', maxWidth: 420 }}>
-            <span style={{ position: 'absolute', left: '0.95rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', display: 'inline-flex', pointerEvents: 'none' }}>
-              <Icon name="Search" size={18} />
-            </span>
-            <Input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search history by topic or keywords…"
-              aria-label="Search history"
-              style={{ paddingLeft: '2.7rem' }}
-            />
+          <div className="history-toolbar">
+            <div className="history-search">
+              <span style={{ position: 'absolute', left: '0.95rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', display: 'inline-flex', pointerEvents: 'none' }}>
+                <Icon name="Search" size={18} />
+              </span>
+              <Input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search history by topic or keywords…"
+                aria-label="Search history"
+                style={{ paddingLeft: '2.7rem' }}
+              />
+            </div>
+            <Select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort evaluation history"
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="highest">Highest score</option>
+              <option value="lowest">Lowest score</option>
+            </Select>
           </div>
 
           {loading ? (

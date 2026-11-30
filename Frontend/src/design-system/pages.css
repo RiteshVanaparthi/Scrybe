@@ -789,6 +789,26 @@
   gap: 1rem;
 }
 
+.history-toolbar {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.2rem;
+  max-width: 680px;
+}
+
+.history-search {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+
+.history-search .clay-input { width: 100%; }
+
+.history-toolbar .clay-select {
+  width: auto;
+  min-width: 9.5rem;
+}
+
 .history-card {
   display: flex;
   flex-direction: column;
@@ -884,6 +904,9 @@
   .features-grid,
   .testimonials-grid,
   .history-grid { grid-template-columns: 1fr; }
+
+  .history-toolbar { flex-direction: column; }
+  .history-toolbar .clay-select { width: 100%; }
 
   .ws-stats { grid-template-columns: 1fr 1fr; }
 

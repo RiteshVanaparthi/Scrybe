@@ -5,6 +5,7 @@
 ### Added
 - Job-description question generation with an option to save generated prompts to the Question Library.
 - Live Scrybe Pulse coaching during practice sessions.
+- Search and sort evaluation history by date or score.
 - A tag-triggered GitHub Actions workflow for publishing versioned releases.
 
 ### Improved
